@@ -15,9 +15,27 @@ use std::{
     time::Duration,
 };
 
+#[cfg(target_os = "linux")]
+#[path = "expansion/wayland.rs"]
+mod wayland;
 #[cfg(target_os = "windows")]
 #[path = "expansion/windows.rs"]
 mod windows;
+
+#[cfg(target_os = "linux")]
+pub(crate) fn is_wayland_session() -> bool {
+    wayland::is_wayland()
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn read_wayland_clipboard() -> Result<Option<String>, String> {
+    wayland::clipboard_text()
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn write_wayland_clipboard(text: &str) -> Result<(), String> {
+    wayland::set_clipboard_text(text)
+}
 
 pub struct Expander {
     snippets: RwLock<Matcher>,
@@ -65,9 +83,17 @@ impl Expander {
                 return;
             }
             #[cfg(target_os = "linux")]
-            if std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s == "wayland") {
-                *state.status.write().unwrap() =
-                    "Wayland is not supported yet; the library remains available".into();
+            if wayland::is_wayland() {
+                *state.status.write().unwrap() = "Ready · type a trigger, then Space".into();
+                let mut input = InputState::default();
+                let listener_state = Arc::clone(&state);
+                if let Err(error) =
+                    wayland::listen(move |event| input.accept(event, &listener_state))
+                {
+                    eprintln!("Keyboard listener failed: {error}");
+                    *state.status.write().unwrap() =
+                        format!("Input monitoring unavailable: {error}");
+                }
                 return;
             }
             *state.status.write().unwrap() = "Ready · type a trigger, then Space".into();
@@ -314,8 +340,8 @@ fn needs_paste(text: &str) -> bool {
 }
 
 fn insertion_worker(state: Arc<Expander>, receiver: Receiver<Insertion>) {
-    let mut clipboard: Option<arboard::Clipboard> = None;
-    let mut saved: Option<ClipboardSnapshot> = None;
+    let mut clipboard: Option<PasteClipboard> = None;
+    let mut saved: Option<SavedClipboard> = None;
     let mut pasted = String::new();
     loop {
         let request = if saved.is_some() {
@@ -333,7 +359,7 @@ fn insertion_worker(state: Arc<Expander>, receiver: Receiver<Insertion>) {
         let Some(request) = request else {
             if let (Some(clipboard), Some(snapshot)) = (clipboard.as_mut(), saved.take()) {
                 if clipboard.get_text().is_ok_and(|current| current == pasted) {
-                    if let Err(message) = snapshot.restore(clipboard) {
+                    if let Err(message) = clipboard.restore(snapshot) {
                         *state.status.write().unwrap() = message;
                     }
                 }
@@ -348,7 +374,7 @@ fn insertion_worker(state: Arc<Expander>, receiver: Receiver<Insertion>) {
             if paste {
                 if clipboard.is_none() {
                     clipboard = Some(
-                        arboard::Clipboard::new()
+                        PasteClipboard::open()
                             .map_err(|e| format!("Clipboard unavailable: {e}"))?,
                     );
                 }
@@ -356,12 +382,17 @@ fn insertion_worker(state: Arc<Expander>, receiver: Receiver<Insertion>) {
                 // Consecutive pastes share the original snapshot. A user's intervening
                 // copy becomes the new baseline and must never be overwritten later.
                 if saved.is_none() || !clipboard.get_text().is_ok_and(|current| current == pasted) {
-                    saved = Some(ClipboardSnapshot::capture(clipboard)?);
+                    saved = Some(clipboard.capture()?);
                 }
                 clipboard
                     .set_text(&request.text)
                     .map_err(|e| format!("Cannot prepare paste: {e}"))?;
                 pasted.clone_from(&request.text);
+                // Wayland selection updates reach the focused client asynchronously.
+                #[cfg(target_os = "linux")]
+                if wayland::is_wayland() {
+                    thread::sleep(Duration::from_millis(60));
+                }
             }
             // Clipboard access may take time. Never erase a range after new typing,
             // a click, a shortcut or a foreground-window change made it stale.
@@ -388,13 +419,17 @@ fn insertion_worker(state: Arc<Expander>, receiver: Receiver<Insertion>) {
     }
     if let (Some(clipboard), Some(snapshot)) = (clipboard.as_mut(), saved.take()) {
         if clipboard.get_text().is_ok_and(|current| current == pasted) {
-            let _ = snapshot.restore(clipboard);
+            let _ = clipboard.restore(snapshot);
         }
     }
 }
 
 #[cfg(not(target_os = "windows"))]
 fn native_replace(remove: usize, text: &str, paste: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if wayland::is_wayland() {
+        return wayland::replace(remove, text, paste);
+    }
     let mut keyboard = Enigo::new(&Settings {
         linux_delay: 0,
         ..Settings::default()
@@ -441,6 +476,71 @@ fn erase_trigger(keyboard: &mut Enigo, remove: usize) -> Result<(), String> {
             .map_err(|e| format!("Backspace failed: {e:?}"))?;
     }
     Ok(())
+}
+
+enum SavedClipboard {
+    Native(ClipboardSnapshot),
+    #[cfg(target_os = "linux")]
+    Wayland(wayland::ClipboardSnapshot),
+}
+
+enum PasteClipboard {
+    Native(arboard::Clipboard),
+    #[cfg(target_os = "linux")]
+    Wayland,
+}
+
+impl PasteClipboard {
+    fn open() -> Result<Self, String> {
+        #[cfg(target_os = "linux")]
+        if wayland::is_wayland() {
+            return Ok(Self::Wayland);
+        }
+        arboard::Clipboard::new()
+            .map(Self::Native)
+            .map_err(|error| error.to_string())
+    }
+
+    fn get_text(&mut self) -> Result<String, String> {
+        match self {
+            Self::Native(clipboard) => clipboard.get_text().map_err(|error| error.to_string()),
+            #[cfg(target_os = "linux")]
+            Self::Wayland => wayland::clipboard_text()?.ok_or_else(|| "clipboard is empty".into()),
+        }
+    }
+
+    fn set_text(&mut self, text: &str) -> Result<(), String> {
+        match self {
+            Self::Native(clipboard) => clipboard.set_text(text).map_err(|error| error.to_string()),
+            #[cfg(target_os = "linux")]
+            Self::Wayland => wayland::set_clipboard_text(text),
+        }
+    }
+
+    fn capture(&mut self) -> Result<SavedClipboard, String> {
+        match self {
+            Self::Native(clipboard) => {
+                ClipboardSnapshot::capture(clipboard).map(SavedClipboard::Native)
+            }
+            #[cfg(target_os = "linux")]
+            Self::Wayland => wayland::ClipboardSnapshot::capture().map(SavedClipboard::Wayland),
+        }
+    }
+
+    fn restore(&mut self, snapshot: SavedClipboard) -> Result<(), String> {
+        match snapshot {
+            SavedClipboard::Native(snapshot) => match self {
+                Self::Native(clipboard) => snapshot.restore(clipboard),
+                #[cfg(target_os = "linux")]
+                Self::Wayland => Err("Clipboard backend mismatch".into()),
+            },
+            #[cfg(target_os = "linux")]
+            SavedClipboard::Wayland(snapshot) => match self {
+                Self::Wayland => snapshot.restore(),
+                Self::Native(_) => Err("Clipboard backend mismatch".into()),
+            },
+        }
+    }
 }
 
 enum ClipboardSnapshot {

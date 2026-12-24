@@ -196,7 +196,7 @@ jobs:
           test "$(python3 -c 'import re; print(re.search(r"versionName\s*=\s*\"([^\"]+)\"", open("app/build.gradle.kts").read()).group(1))')" = "$VERSION"
           mkdir dist/release
           cp "dist/snippetdeck-android/snippet-deck-${INPUT_TAG}.apk" dist/release/
-          cp "dist/snippetdeck-linux-x11/SnippetDeck_${VERSION}_amd64.deb" dist/release/
+          cp "dist/snippetdeck-linux/SnippetDeck_${VERSION}_amd64.deb" dist/release/
           cp "dist/snippetdeck-windows/SnippetDeck_${VERSION}_x64_en-US.msi" dist/release/
           cp dist/snippetdeck-macos-arm64/*.dmg "dist/release/SnippetDeck_${VERSION}_arm64.dmg"
           cp dist/snippetdeck-macos-intel/*.dmg "dist/release/SnippetDeck_${VERSION}_intel.dmg"
@@ -210,7 +210,7 @@ jobs:
           for asset in "${ASSETS[@]}"; do test -s "$asset"; done
           (cd dist/release && sha256sum "snippet-deck-${INPUT_TAG}.apk" "SnippetDeck_${VERSION}_amd64.deb" "SnippetDeck_${VERSION}_x64_en-US.msi" "SnippetDeck_${VERSION}_arm64.dmg" "SnippetDeck_${VERSION}_intel.dmg" > SHA256SUMS.txt)
           test "$(wc -l < dist/release/SHA256SUMS.txt)" -eq 5
-          gh release create "$INPUT_TAG" "${ASSETS[@]}" dist/release/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title "SnippetDeck $INPUT_TAG" --generate-notes --notes "Install the APK on Android, the MSI on Windows, the matching DMG on macOS, or the DEB on Linux. Export a backup before updating. Desktop installers remain unsigned; macOS may require Open Anyway. Linux Wayland supports the editor; text expansion requires X11."
+          gh release create "$INPUT_TAG" "${ASSETS[@]}" dist/release/SHA256SUMS.txt --draft --target "$GITHUB_SHA" --title "SnippetDeck $INPUT_TAG" --generate-notes --notes "Install the APK on Android, the MSI on Windows, the matching DMG on macOS, or the DEB on Linux. Export a backup before updating. Desktop installers remain unsigned; macOS may require Open Anyway. Linux supports X11 and Wayland expansion; Wayland requires a compositor with zwp_virtual_keyboard_v1 and input-device read access."
           # Drafts are absent from the releases/tags endpoint until published.
           RELEASE_ID=$(gh api "repos/${GH_REPO}/releases" --jq ".[] | select(.tag_name == \"${INPUT_TAG}\" and .draft == true) | .id")
           test -n "$RELEASE_ID"

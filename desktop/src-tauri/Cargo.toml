@@ -1,6 +1,6 @@
 [package]
 name = "snippet-deck-desktop"
-version = "1.9.1"
+version = "1.10.0"
 edition = "2021"
 license = "MIT"
 
@@ -28,6 +28,13 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 enigo = { version = "0.6", default-features = false, features = ["xdo"] }
+evdev = "0.13"
+libc = "0.2"
+wayland-client = "0.31"
+wayland-backend = "0.3"
+wayland-scanner = "0.31"
+wl-clipboard-rs = "0.9"
+xkbcommon = "0.9"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 rfd = "0.15"

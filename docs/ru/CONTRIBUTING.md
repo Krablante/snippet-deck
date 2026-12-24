@@ -18,7 +18,7 @@
 
 ## Windows, macOS и Linux
 
-Установите Rust и [зависимости Tauri](https://v2.tauri.app/start/prerequisites/) для своей ОС. В Debian/Ubuntu также нужен `libxdo-dev`. В `desktop/ui/` лежит статический интерфейс; устанавливать пакеты frontend не нужно.
+Установите Rust и [зависимости Tauri](https://v2.tauri.app/start/prerequisites/) для своей ОС. В Debian/Ubuntu также нужны `libxdo-dev` и `libxkbcommon-dev`. В `desktop/ui/` лежит статический интерфейс; устанавливать пакеты frontend не нужно.
 
 ```bash
 cd desktop/src-tauri
@@ -26,7 +26,7 @@ cargo test --locked
 cargo build --locked
 ```
 
-Исполняемый файл появится в `desktop/src-tauri/target/debug/`, если вы не задали `CARGO_TARGET_DIR`. Для входа в Google Drive в локальной сборке нужна переменная сборки `SNIPPETDECK_DESKTOP_OAUTH_CLIENT_SECRET`; остальные функции работают без неё. Не помещайте учётные данные в исходники и логи. GitHub Actions собирает пакеты на runner’ах соответствующих ОС; порядок официального выпуска описан в [Эксплуатации](OPERATIONS.md).
+Исполняемый файл появится в `desktop/src-tauri/target/debug/`, если вы не задали `CARGO_TARGET_DIR`. Для подстановки в Wayland нужен композитор с `zwp_virtual_keyboard_v1` и доступ на чтение к `/dev/input/event*`; проверяйте её в реальном сеансе, а не только unit-тестами. Для входа в Google Drive в локальной сборке нужна переменная сборки `SNIPPETDECK_DESKTOP_OAUTH_CLIENT_SECRET`; остальные функции работают без неё. Не помещайте учётные данные в исходники и логи. GitHub Actions собирает пакеты на runner’ах соответствующих ОС; порядок официального выпуска описан в [Эксплуатации](OPERATIONS.md).
 
 Windows CI также открывает Microsoft Edge и проверяет настоящий обработчик клавиатуры и вставку в textarea и contenteditable. Проверка охватывает русские и английские псевдонимы, текст вокруг курсора, повторные вставки, Unicode, Backspace и сохранение буфера обмена. Для локального запуска в интерактивном сеансе Windows с установленным Edge выполните `cargo test --locked windows_browser_replacements -- --ignored --nocapture --test-threads=1`. Проверка ненадолго забирает фокус и использует временный профиль браузера.
 

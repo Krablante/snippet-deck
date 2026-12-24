@@ -18,7 +18,7 @@ With a device or emulator connected, run `./gradlew connectedDebugAndroidTest --
 
 ## Windows, macOS, and Linux
 
-Install Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. Debian/Ubuntu also need `libxdo-dev`. The editor under `desktop/ui/` has no frontend package install.
+Install Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. Debian/Ubuntu also need `libxdo-dev` and `libxkbcommon-dev`. The editor under `desktop/ui/` has no frontend package install.
 
 ```bash
 cd desktop/src-tauri
@@ -26,7 +26,7 @@ cargo test --locked
 cargo build --locked
 ```
 
-The binary is under `desktop/src-tauri/target/debug/` unless you set `CARGO_TARGET_DIR`. Google Drive sign-in in a local build also needs the `SNIPPETDECK_DESKTOP_OAUTH_CLIENT_SECRET` build environment variable; other features work without it. Do not put credentials in source or logs. GitHub Actions packages each OS on a matching runner; see [Operations](docs/OPERATIONS.md) for official releases.
+The binary is under `desktop/src-tauri/target/debug/` unless you set `CARGO_TARGET_DIR`. Wayland expansion needs a compositor with `zwp_virtual_keyboard_v1` and read access to `/dev/input/event*`; check it in a real session, not only with unit tests. Google Drive sign-in in a local build also needs the `SNIPPETDECK_DESKTOP_OAUTH_CLIENT_SECRET` build environment variable; other features work without it. Do not put credentials in source or logs. GitHub Actions packages each OS on a matching runner; see [Operations](docs/OPERATIONS.md) for official releases.
 
 Windows CI also opens Microsoft Edge and checks the real keyboard hook and insertion path in a textarea and a contenteditable field. It covers Russian/English aliases, text around the cursor, repeated pastes, Unicode, Backspace and clipboard ownership. To run it locally on an interactive Windows desktop with Edge installed, use `cargo test --locked windows_browser_replacements -- --ignored --nocapture --test-threads=1`. This check briefly takes foreground focus and uses a temporary browser profile.
 

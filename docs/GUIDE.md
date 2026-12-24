@@ -13,9 +13,29 @@ All platforms share the [latest stable GitHub release](https://github.com/Krabla
 | Android 13+ | `snippet-deck-v<version>.apk` | Allow installation from your browser or file manager. If Android blocks the sideloaded accessibility service, use **App info → menu → Allow restricted settings**, then enable SnippetDeck in Accessibility settings. |
 | Windows x64 | `SnippetDeck_<version>_x64_en-US.msi` | Install and launch the app; it remains in the tray when you close the editor. |
 | macOS Apple Silicon or Intel | Matching `arm64.dmg` or `intel.dmg` | Move SnippetDeck into Applications, allow Accessibility access, then reopen it. Builds are currently unsigned; Gatekeeper may require **Open Anyway**. |
-| Linux x64 | `SnippetDeck_<version>_amd64.deb` | Install the package through your package manager. Text expansion requires X11; the editor also works on Wayland. |
+| Linux x64 | `SnippetDeck_<version>_amd64.deb` | Install the package through your package manager. Text expansion works on X11 and on Wayland compositors with `zwp_virtual_keyboard_v1` (for example Niri). |
 
-Windows and macOS behavior should be checked in the applications you type into: target fields and permissions vary. The X11 build does not require root privileges.
+Windows and macOS behavior should be checked in the applications you type into: target fields and permissions vary. X11 expansion needs no extra privileges; Wayland expansion requires input-device access as described below.
+
+### Linux Wayland
+
+On Wayland, SnippetDeck reads keyboard events from `/dev/input/event*` and sends replacement text through the compositor's `zwp_virtual_keyboard_v1` protocol. A compositor without that protocol keeps the library editor available but cannot expand text. The session also needs read access to input devices. Choose one option.
+
+Add your user to the `input` group, then sign out and back in:
+
+```bash
+sudo usermod -aG input "$USER"
+```
+
+Or grant access to the active local session with a udev rule:
+
+```bash
+printf 'SUBSYSTEM=="input", KERNEL=="event*", TAG+="uaccess"\n' | sudo tee /etc/udev/rules.d/70-snippetdeck-input.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=input --action=change
+```
+
+Restart SnippetDeck after enabling access. Either option lets SnippetDeck observe all keyboard input, including password fields; it does not store the text you type. See the [privacy policy](../PRIVACY.md).
 
 ## Expand text
 
@@ -88,7 +108,7 @@ Desktop versions before v1.8.0 need one manual installation from GitHub Releases
 
 | Symptom | What to do |
 | --- | --- |
-| No text expansion | Check that expansion is enabled. On Android, also enable the accessibility service. On macOS, grant Accessibility access and reopen the app. On Linux, use an X11 session. |
+| No text expansion | Check that expansion is enabled. On Android, also enable the accessibility service. On macOS, grant Accessibility access and reopen the app. On Linux, use X11 or a Wayland compositor with `zwp_virtual_keyboard_v1`; on Wayland also allow read access to `/dev/input/event*` and restart SnippetDeck. |
 | One editor does not expand | Try a plain text editor. Some fields do not expose Android editing actions or accept simulated input. Desktop navigation, shortcuts and mouse clicks reset the trigger buffer; type the complete trigger again. |
 | “Snippet changed while editing” | Keep your draft text, reopen the snippet and reapply the edit. Sync or another save changed the copy you opened; overwriting it silently would lose data. |
 | Desktop library could not be opened | The original file stays on disk. Use **Import backup…** to confirm replacement with a valid export; saves, exports and sync are blocked until recovery. |

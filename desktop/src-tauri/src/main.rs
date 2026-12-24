@@ -101,6 +101,12 @@ fn preview_snippet(
 
 #[tauri::command]
 fn read_clipboard() -> Result<String, String> {
+    #[cfg(target_os = "linux")]
+    if expansion::is_wayland_session() {
+        return expansion::read_wayland_clipboard()
+            .map_err(|e| format!("Cannot read clipboard: {e}"))?
+            .ok_or_else(|| "Cannot read clipboard: clipboard is empty".into());
+    }
     arboard::Clipboard::new()
         .and_then(|mut c| c.get_text())
         .map_err(|e| format!("Cannot read clipboard: {e}"))
@@ -116,6 +122,11 @@ fn copy_snippet(state: tauri::State<'_, AppState>, expected: Snippet) -> Result<
         snippets: vec![expected],
     }
     .encode_text()?;
+    #[cfg(target_os = "linux")]
+    if expansion::is_wayland_session() {
+        return expansion::write_wayland_clipboard(&text)
+            .map_err(|e| format!("Cannot copy snippet: {e}"));
+    }
     let mut clipboard = state.clipboard.lock().unwrap();
     if clipboard.is_none() {
         *clipboard =

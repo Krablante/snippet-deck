@@ -2,13 +2,13 @@
 
 <h1 align="center">SnippetDeck</h1>
 
-<p align="center">SnippetDeck заменяет короткие триггеры сохранённым текстом на Android, Windows, macOS и Linux X11. Держите ответы, адреса и шаблоны на устройстве; подключайте свой Google Drive, когда нужна синхронизация.</p>
+<p align="center">SnippetDeck заменяет короткие триггеры сохранённым текстом на Android, Windows, macOS и Linux. В Linux подстановка работает в X11 и в Wayland-композиторах с поддержкой протокола виртуальной клавиатуры. Держите ответы, адреса и шаблоны на устройстве; подключайте свой Google Drive, когда нужна синхронизация.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-13%2B-505477" alt="Android 13+">
   <img src="https://img.shields.io/badge/Windows-x64-505477" alt="Windows x64">
   <img src="https://img.shields.io/badge/macOS-Apple_Silicon_%26_Intel-505477" alt="macOS Apple Silicon и Intel">
-  <img src="https://img.shields.io/badge/Linux-x64_%7C_X11_expansion-505477" alt="Linux x64; подстановка в X11">
+  <img src="https://img.shields.io/badge/Linux-x64_%7C_X11_%2B_Wayland-505477" alt="Linux x64; подстановка в X11 и Wayland">
 </p>
 
 <p align="center"><a href="https://github.com/Krablante/snippet-deck/releases/latest"><strong>Скачать</strong></a> · <a href="https://krablante.github.io/snippet-deck/ru/">Сайт</a> · <a href="../../LICENSE">Лицензия MIT</a></p>
@@ -36,7 +36,7 @@
 | Android 13+ | Подписанный `.apk` | Служба специальных возможностей Android |
 | Windows x64 | `.msi` | Фоновый агент в трее |
 | macOS Apple Silicon / Intel | Соответствующий `.dmg` | Фоновый агент с разрешением специальных возможностей |
-| Linux x64 | `.deb` | X11; редактор работает и в Wayland |
+| Linux x64 | `.deb` | X11; Wayland с доступом к устройствам ввода и композитором с `zwp_virtual_keyboard_v1` |
 
 Установите приложение, создайте сниппет и введите его триггер с пробелом в поле ввода. Библиотека хранится локально. Перенести её можно резервной копией или подключить необязательную синхронизацию через свою папку Google Drive `appDataFolder`. У SnippetDeck нет собственного сервера, учётной записи, аналитики и фонового опроса. Сборки для macOS пока не подписаны; перед установкой прочтите [заметки по установке](GUIDE.md#установка).
 
